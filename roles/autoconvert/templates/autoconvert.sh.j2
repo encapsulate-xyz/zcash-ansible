@@ -17,6 +17,7 @@ RPC=http://127.0.0.1:{{ zcash.validator.ports.rpc_port }}
 SEED_FILE={{ autoconvert_secret_seed_file_path }}
 # the node's config, checked for explicit_bft_key_seed
 CONFIG={{ autoconvert_node_config_file_path }}
+# the finalizer's zfinv1 address: v20's getfinalizerrewardbalance takes it (the hex key is deprecated and byte-reversed)
 FINALIZER={{ autoconvert_finalizer }}
 # zats per conversion, and zats the wallet needs for the fee
 AMOUNT={{ zcash.validator.autoconvert.amount_zats }}
@@ -103,7 +104,7 @@ if [ -r "$CONFIG" ] && grep -qE '^[[:space:]]*explicit_bft_key_seed' "$CONFIG"; 
 fi
 
 trap 'log "stopped"; exit 0' INT TERM
-log "auto-convert: $(ctaz "$AMOUNT") cTAZ of commission at a time into bonds on ${FINALIZER:0:8}… via $RPC$([ "$DRY_RUN" = 1 ] && echo ' (dry run: nothing is sent)')"
+log "auto-convert: $(ctaz "$AMOUNT") cTAZ of commission at a time into bonds on ${FINALIZER:0:16}… via $RPC$([ "$DRY_RUN" = 1 ] && echo ' (dry run: nothing is sent)')"
 last_seen=""
 
 while true; do

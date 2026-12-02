@@ -1,6 +1,6 @@
 # zcash-ansible
 
-The Ansible playbooks Encapsulate uses to run Zcash Crosslink nodes and finalizers on the Crosslink v19 Feature Net (`crosslink_featurenet_20260929_staking3d`), and a service that converts a finalizer's commission into bonds.
+The Ansible playbooks Encapsulate uses to run Zcash Crosslink nodes and finalizers on the Crosslink v20 Feature Net (`crosslink_featurenet_20261001`), and a service that converts a finalizer's commission into bonds.
 
 Our finalizer, Encapsulate, runs on these playbooks. You can see it on Holdfast, our explorer: https://holdfast.crosslink.encapsulate.xyz
 
@@ -9,11 +9,11 @@ Our finalizer, Encapsulate, runs on these playbooks. You can see it on Holdfast,
 `setup_node.yml` (role `node`), on every host with `type: validator`:
 
 - **Firewall (ufw):** denies incoming traffic by default, opens the P2P port to everyone and the metrics port to the monitoring server only.
-- **User and directories:** a system user with no login shell, and `bin`, `config`, `data`, `lib` and `log` under `/opt/<service>`.
+- **User and directories:** a system user with no login shell, and `bin`, `config`, `data`, `lib`, `log` and `keys` under `/opt/<service>`.
 - **Config:** `config.toml` from `roles/node/templates/testnet/config.toml.j2`.
 - **Binary:** `zebrad` from the [ShieldedLabs/crosslink_monolith releases](https://github.com/ShieldedLabs/crosslink_monolith/releases), at the version in `group_vars/testnet.yml`.
-- **glibc:** the release binary needs glibc 2.43. On a host with an older one, the playbook downloads Ubuntu's `libc6` package (checksum pinned), unpacks it into `lib/` and starts `zebrad` through the loader that ships with it. The host's own libc is left alone.
-- **Seed:** with `fetch_vault_secrets=true`, restores `secret.seed` from HashiCorp Vault before the first start.
+- **glibc:** the playbook pins Ubuntu's glibc 2.43 (the binary needs 2.39 or newer). On a host with an older one, the playbook downloads Ubuntu's `libc6` package (checksum pinned), unpacks it into `lib/` and starts `zebrad` through the loader that ships with it. The host's own libc is left alone. The binary also links the host's libstdc++ and needs `GLIBCXX_3.4.32` (Ubuntu 24.04 or newer); the playbook stops before changing anything on a host that has less.
+- **Seed:** v20 keeps `secret.seed` (the wallet and finalizer keys) outside the chain data, in `/opt/<service>/keys` (`crosslink.seed_file`), readable by the service user only. On a host that still has it in the chain cache, the playbook stops the node and runs `zebrad migrate-seed` once: it renames the chain data folder, copies the seed, checks the copy and then deletes the old one. With `fetch_vault_secrets=true`, it restores the seed from HashiCorp Vault before the first start.
 - **Service:** a systemd unit with a CPU quota, a 64 GB memory limit and a log file.
 
 `setup_autoconvert.yml` (role `autoconvert`), only on hosts with `autoconvert: true`:
@@ -75,7 +75,7 @@ Per host, in `inventory/testnet.yml`:
 | `parallel_cpu_threads` | threads for block verification |
 | `rpc_tailnet` | `true` binds the RPC on every interface so other machines can reach it over Tailscale. ufw's default deny still keeps it closed on the public interface. Otherwise the RPC listens on 127.0.0.1 only |
 | `autoconvert` | `true` to run the auto-convert on this host |
-| `autoconvert_finalizer` | the finalizer's public key, 64 hex characters, as `get_tfl_roster_zec` shows it |
+| `autoconvert_finalizer` | the finalizer's `zfinv1…` address (134 characters), as `get_tfl_roster_zats` shows it in `finalizer_address` |
 | `autostake` | `true` to run the auto-stake on this host |
 | `autostake_finalizer_address` | the finalizer to stake to, as its `zfinv1…` address (134 characters). A finalizer node logs its own as `finalizer address: zfinv1…` |
 
@@ -87,7 +87,7 @@ Shared settings:
 
 ## Secrets
 
-- `secret.seed` is the node's wallet and finalizer key. The playbooks read it from HashiCorp Vault (KV v2), mount `<env>`, path `<project>/<org>/<type>/secret.seed`, stored base64-encoded. With our inventory that's `testnet` and `zcash/encapsulate/validator/secret.seed`. The token comes from the `VAULT_TOKEN` environment variable.
+- `secret.seed` is the node's wallet and finalizer key. Back it up: since v20 it is outside the chain data, so deleting the chain data no longer deletes it, and the node refuses to start with a new one when the chain data exists but the seed doesn't. The playbooks read it from HashiCorp Vault (KV v2), mount `<env>`, path `<project>/<org>/<type>/secret.seed`, stored base64-encoded. With our inventory that's `testnet` and `zcash/encapsulate/validator/secret.seed`. The token comes from the `VAULT_TOKEN` environment variable.
 - `group_vars/vault.yml` holds the Vault URL, `vault.default.hcp.vault.url`, encrypted with Ansible Vault. To use the playbooks with your own Vault, replace it with your own file, encrypted with your own password.
 - Run each seed on one node only. Two finalizers with the same key vote twice.
 - Without `fetch_vault_secrets=true`, nothing is fetched. A new node then creates its own seed on first start.

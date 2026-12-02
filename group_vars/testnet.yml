@@ -2,17 +2,19 @@
 # maintains versions and can overwrite all.yml
 zcash:
   validator:
-    version: v19
+    version: v20
     # sha256 of the release's zebra-crosslink_<version>_ubuntu asset
-    checksum: sha256:72bb5debcb5d73107cb2b7d601ada7dbddd0aeafc6587b2a9a0402d5c409cebb
+    checksum: sha256:2c8c6869e9bce414c3b3e335ff6a8b37f5b2e000624769d67bae6c04cafd7f47
     # cache directory names for current and previous builds, so the chain state and wallet carry over
-    cache_dir_name: crosslink_featurenet_20260929_staking3d
-    previous_cache_dir_name: crosslink_featurenet_20260929
+    cache_dir_name: crosslink_featurenet_20261001
+    previous_cache_dir_name: crosslink_featurenet_20260929_staking3d
     # minimum glibc the release binary needs, hosts with an older one run it on Ubuntu's libc6 package
     glibc:
       version: "2.43"
       package_version: 2.43-2ubuntu2.7
       checksum: sha256:be83aefc14597fba683031a520f303950a7338b95d74decbe625faa51c49933e
+    # the libstdc++ the release binary needs (GLIBCXX_<version>) comes from the host: Ubuntu 24.04 or newer
+    libstdcxx_version: "3.4.32"
     # setup_autoconvert.yml: converts the finalizer's commission into bonds
     autoconvert:
       amount_zats: 100000000          # 1 cTAZ per conversion

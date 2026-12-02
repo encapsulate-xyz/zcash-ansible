@@ -7,7 +7,7 @@ snapshot_sync_data_dir: "{{ snapshot_sync_home_dir }}/data"
 snapshot_sync_log_file_path: "{{ snapshot_sync_home_dir }}/log/{{ service_identifier }}.log"
 
 snapshot_sync_cache_dir: "{{ snapshot_sync_data_dir }}/{{ zcash.validator.cache_dir_name }}"
-snapshot_sync_secret_seed_file_path: "{{ snapshot_sync_cache_dir }}/secret.seed"
+snapshot_sync_secret_seed_file_path: "{{ snapshot_sync_home_dir }}/key/secret.seed"
 
 # the download sits on the same disk as the cache directory, and the archive is unpacked inside it so the swap is
 # a rename

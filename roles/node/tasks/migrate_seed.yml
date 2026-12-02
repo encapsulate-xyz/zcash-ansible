@@ -1,0 +1,42 @@
+---
+# v20 won't start while the seed is still in the chain cache. zebrad's own migrate-seed renames the chain cache
+# from its earlier name (the name is built into the binary: previous_cache_dir_name), copies secret.seed to
+# crosslink.seed_file, checks the copy and only then deletes the old one. It never makes a seed, never overwrites a
+# different one, and can be run again. It needs the node stopped, and the new binary and config in place.
+- name: Check the previous cache directory
+  ansible.builtin.stat:
+    path: "{{ node_previous_cache_dir }}"
+  register: node_previous_cache
+
+- name: Check for a seed inside the cache directory
+  ansible.builtin.stat:
+    path: "{{ node_legacy_secret_seed_file_path }}"
+  register: node_legacy_seed
+
+# a new host has neither: the node makes its seed on first start, or the Vault fetch below restores it
+- name: Move the seed out of the chain cache
+  when: node_previous_cache.stat.isdir | default(false) or node_legacy_seed.stat.exists
+  block:
+    - name: Stop the service
+      ansible.builtin.systemd:
+        name: "{{ service_identifier }}"
+        state: stopped
+
+    # as the service user: the seed and the chain data belong to it, and the new seed must too
+    - name: Run migrate-seed
+      ansible.builtin.command:
+        cmd: >-
+          runuser -u {{ service_identifier }} --
+          {% if node_glibc_compat | default(true) | bool %}
+          {{ node_lib_dir }}/{{ node_glibc_loader_file_name }} --library-path {{ node_lib_dir }}:/usr/lib/{{ ansible_architecture }}-linux-gnu
+          {% endif %}
+          {{ node_bin_dir }}/{{ service_identifier }} --config {{ node_config_file_path }} migrate-seed
+      register: node_migrate_seed
+      # it prints "Nothing was changed" when everything was already in place, and a failure stops the play
+      changed_when: "'Nothing was changed' not in node_migrate_seed.stderr"
+      notify:
+        - Restart service
+
+    - name: Show what migrate-seed did
+      ansible.builtin.debug:
+        msg: "{{ node_migrate_seed.stderr_lines }}"

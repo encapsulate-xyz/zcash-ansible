@@ -1,7 +1,7 @@
 ---
 # Replaces a node's chain state with a snapshot from https://github.com/0xking-sol/crosslink-snapshots
 # Run setup_node.yml first: the snapshot is made with the release in group_vars/testnet.yml, and this checks the
-# host runs that binary. secret.seed, the wallet and everything else in the cache directory are left alone.
+# host runs that binary. The seed (outside the cache directory since v20), the wallet and everything else in the cache directory are left alone.
 #   ansible-playbook -i inventory/testnet.yml snapshot_sync.yml -e env=testnet --limit <host>
 #   -e snapshot_sync_tag=<release tag>   a given snapshot instead of the latest
 - name: Snapshot sync zcash node
