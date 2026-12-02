@@ -18,7 +18,9 @@ tmp_dir: /tmp
 
 zcash:
   validator:
-    source_url: https://github.com/ShieldedLabs/crosslink_monolith/releases/download
+    # our own builds of ShieldedLabs/crosslink_monolith releases, made with the prometheus feature their binaries lack,
+    # published as releases of this repo. Upstream: https://github.com/ShieldedLabs/crosslink_monolith/releases/download
+    source_url: https://github.com/encapsulate-xyz/zcash-ansible/releases/download
     glibc:
       # fast mirror, but it deletes superseded builds (404 once Ubuntu ships a newer one)
       source_url: https://archive.ubuntu.com/ubuntu/pool/main/g/glibc
