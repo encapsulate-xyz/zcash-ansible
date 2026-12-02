@@ -5,8 +5,10 @@
   ansible.builtin.assert:
     that:
       - autoconvert_finalizer is defined
-      - autoconvert_finalizer is match('^[0-9a-f]{64}$')
-    fail_msg: Set autoconvert_finalizer in the inventory to the finalizer's 64-character hex public key
+      - autoconvert_finalizer is match('^zfinv1[A-Za-z0-9_-]{128}$')
+    fail_msg: >-
+      Set autoconvert_finalizer in the inventory to the finalizer's zfinv1 address (134 characters). v20 no longer takes
+      the 64-character hex key the way v19 did: it reads that byte-reversed.
 
 - name: Include user creation task
   ansible.builtin.include_tasks: tasks/create_user_and_directories.yml

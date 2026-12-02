@@ -1,4 +1,12 @@
 ---
+- name: Check the host libstdc++ has the version the binary needs
+  ansible.builtin.command:
+    cmd: grep -qaF GLIBCXX_{{ zcash.validator.libstdcxx_version }} /usr/lib/{{ ansible_architecture }}-linux-gnu/libstdc++.so.6
+  changed_when: false
+  register: node_libstdcxx_check
+  failed_when: node_libstdcxx_check.rc != 0
+  check_mode: false
+
 - name: Include the specific network's vars file
   ansible.builtin.include_vars:
     file: vars/ufw_rules.yml
@@ -52,9 +60,8 @@
   vars:
     extracted_dir: "{{ tmp_dir }}/{{ service_identifier }}/usr/lib/{{ ansible_architecture }}-linux-gnu"
 
-- name: Include cache directory migration task
-  when: zcash.validator.previous_cache_dir_name | default('') not in ['', zcash.validator.cache_dir_name]
-  ansible.builtin.include_tasks: migrate_cache_directory.yml
+- name: Include seed migration task
+  ansible.builtin.include_tasks: migrate_seed.yml
 
 - name: Fetch secrets environment from HCP Vault
   when: fetch_vault_secrets | default(false) | bool
