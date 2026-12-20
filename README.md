@@ -1,6 +1,6 @@
 # zcash-ansible
 
-The Ansible playbooks Encapsulate uses to run Zcash Crosslink nodes and finalizers on the Crosslink v21 Feature Net (`crosslink_featurenet_20261001`), and a service that converts a finalizer's commission into bonds.
+The Ansible playbooks Encapsulate uses to run Zcash Crosslink nodes and finalizers on the Crosslink v22 Feature Net (`crosslink_featurenet_20261001`), and a service that converts a finalizer's commission into bonds.
 
 Our finalizer, Encapsulate, runs on these playbooks. You can see it on Holdfast, our explorer: https://holdfast.crosslink.encapsulate.xyz
 
@@ -9,11 +9,11 @@ Our finalizer, Encapsulate, runs on these playbooks. You can see it on Holdfast,
 `setup_node.yml` (role `node`), on every host with `type: validator`:
 
 - **Firewall (ufw):** denies incoming traffic by default, opens the P2P port to everyone and the metrics port to the monitoring server only.
-- **User and directories:** a system user with no login shell, and `bin`, `config`, `data`, `lib`, `log` and `keys` under `/opt/<service>`.
+- **User and directories:** a system user with no login shell, and `bin`, `config`, `data`, `lib`, `log` and `key` under `/opt/<service>`.
 - **Config:** `config.toml` from `roles/node/templates/testnet/config.toml.j2`.
 - **Binary:** `zebrad` from the [ShieldedLabs/crosslink_monolith releases](https://github.com/ShieldedLabs/crosslink_monolith/releases), at the version in `group_vars/testnet.yml`.
 - **glibc:** the playbook pins Ubuntu's glibc 2.43 (the binary needs 2.39 or newer). On a host with an older one, the playbook downloads Ubuntu's `libc6` package (checksum pinned), unpacks it into `lib/` and starts `zebrad` through the loader that ships with it. The host's own libc is left alone. The binary also links the host's libstdc++ and needs `GLIBCXX_3.4.32` (Ubuntu 24.04 or newer); the playbook stops before changing anything on a host that has less.
-- **Seed:** v20 keeps `secret.seed` (the wallet and finalizer keys) outside the chain data, in `/opt/<service>/keys` (`crosslink.seed_file`), readable by the service user only. On a host that still has it in the chain cache, the playbook stops the node and runs `zebrad migrate-seed` once: it renames the chain data folder, copies the seed, checks the copy and then deletes the old one. With `fetch_vault_secrets=true`, it restores the seed from HashiCorp Vault before the first start.
+- **Seed:** v20 keeps `secret.seed` (the wallet and finalizer keys) outside the chain data, in `/opt/<service>/key` (`crosslink.seed_file`), readable by the service user only. On a host that still has it in the chain cache, the playbook stops the node and runs `zebrad migrate-seed` once: it renames the chain data folder, copies the seed, checks the copy and then deletes the old one. With `fetch_vault_secrets=true`, it restores the seed from HashiCorp Vault before the first start.
 - **Service:** a systemd unit with a CPU quota, a 64 GB memory limit and a log file.
 
 `setup_autoconvert.yml` (role `autoconvert`), only on hosts with `autoconvert: true`:
@@ -89,6 +89,7 @@ Shared settings:
 
 - `secret.seed` is the node's wallet and finalizer key. Back it up: since v20 it is outside the chain data, so deleting the chain data no longer deletes it, and the node refuses to start with a new one when the chain data exists but the seed doesn't. The playbooks read it from HashiCorp Vault (KV v2), mount `<env>`, path `<project>/<org>/<type>/secret.seed`, stored base64-encoded. With our inventory that's `testnet` and `zcash/encapsulate/validator/secret.seed`. The token comes from the `VAULT_TOKEN` environment variable.
 - `group_vars/vault.yml` holds the Vault URL, `vault.default.hcp.vault.url`, encrypted with Ansible Vault. To use the playbooks with your own Vault, replace it with your own file, encrypted with your own password.
+- Since v22, `tenderlink.wal` next to `secret.seed` records what the finalizer key signed, so the node never signs a height twice. Back up, move or delete the two together. Vault holds only the seed: to move a finalizer to another host, stop the old node and copy its `tenderlink.wal` too.
 - Run each seed on one node only. Two finalizers with the same key vote twice.
 - Without `fetch_vault_secrets=true`, nothing is fetched. A new node then creates its own seed on first start.
 
