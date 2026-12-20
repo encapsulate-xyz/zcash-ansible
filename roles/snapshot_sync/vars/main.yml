@@ -12,10 +12,11 @@ snapshot_sync_state_dirs:
 # where a snapshot's database sits under state/v<db version>/ (restore.sh in the snapshot repo checks the same)
 snapshot_sync_db_network_dir_name: unknowntestnet
 
-# verify_chain.yml, from the "<ours> <peers' median> <peer count>" finalized heights it reads from the log: caught up
-# means it has peers, its finality moved past the snapshot's, and it is within 20 blocks of the peers' median
-snapshot_sync_finality_heights: "{{ (snapshot_sync_finality.stdout | default('0 0 0')).split() | map('int') | list }}"
+# verify_chain.yml, from the "<finalized height> <its block's age in seconds> <peer count>" it reads over RPC: caught up
+# means it has peers, its finality moved past the snapshot's, and the finalized block is under 10 minutes old (finality
+# runs about 5 blocks, 2 minutes, behind the tip)
+snapshot_sync_finality_heights: "{{ (snapshot_sync_finality.stdout | default('', true) or '0 0 0').split() | map('int') | list }}"
 snapshot_sync_finality_caught_up: >-
   {{ snapshot_sync_finality_heights[2] > 0
   and snapshot_sync_finality_heights[0] > snapshot_sync_info.finalized_height | int
-  and snapshot_sync_finality_heights[0] >= snapshot_sync_finality_heights[1] - 20 }}
+  and snapshot_sync_finality_heights[1] < 600 }}
