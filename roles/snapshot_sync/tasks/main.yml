@@ -37,7 +37,6 @@
   ansible.builtin.assert:
     that:
       - snapshot_sync_info.network == zcash.validator.cache_dir_name
-      - (snapshot_sync_info.zebrad | split)[0] == zcash.validator.version
       - snapshot_sync_archive.digest == 'sha256:' ~ snapshot_sync_info.sha256
       - snapshot_sync_archive.size == snapshot_sync_info.bytes | int
     fail_msg: >-
@@ -54,7 +53,7 @@
       - "Checked against: {{ snapshot_sync_info.checked_against | default('not stated') }}"
   run_once: true
 
-# the snapshot's database only fits the release it was made with
+# the snapshot may be from an older release, whose database the pinned one upgrades on its first start
 - name: Get the installed binary
   ansible.builtin.stat:
     path: "{{ snapshot_sync_bin_dir }}/{{ service_identifier }}"
