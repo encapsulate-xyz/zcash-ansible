@@ -2,9 +2,9 @@
 # maintains versions and can overwrite all.yml
 zcash:
   validator:
-    version: v22
+    version: v23
     # sha256 of the release's zebra-crosslink_<version>_ubuntu asset
-    checksum: sha256:0196e45e96a2d79bf430af9799ef4d4ce932f7d46a2c393d20688a51667df370
+    checksum: sha256:2c98ee41735a13ef4fd9f701b75e647f99526d1116c82d45574906e0a399b476
     # cache directory names for current and previous builds, so the chain state and wallet carry over
     cache_dir_name: crosslink_featurenet_20261001
     previous_cache_dir_name: crosslink_featurenet_20260929_staking3d
