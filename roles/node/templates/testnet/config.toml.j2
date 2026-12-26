@@ -5,7 +5,13 @@ checkpoint_sync = true
 disable_shipped_slashforks = false
 disable_the_headless_wallet = false
 seed_file = "{{ node_secret_seed_file_path }}"
-slashforks = []
+
+# Restarts finality, stuck since 24 Dec 2026 (v23 release notes). Every node needs it, exactly as published, or it stops
+# at block 311,039. Don't edit or remove it once a finalizer has started with it: that finalizer stops voting.
+[[crosslink.slashforks]]
+pow_activation_height = 311040
+bft_certificate_height = 206950
+terminated_finalizers = ["b8c5272fe6d34980ba6e8aa88d65a6cbf3daabaabea80bdd51a5a5d3bce30c9e"]
 
 [debug_time_dilation]
 multiplier = 0

@@ -1,6 +1,6 @@
 # zcash-ansible
 
-The Ansible playbooks Encapsulate uses to run Zcash Crosslink nodes and finalizers on the Crosslink v22 Feature Net (`crosslink_featurenet_20261001`), and a service that converts a finalizer's commission into bonds.
+The Ansible playbooks Encapsulate uses to run Zcash Crosslink nodes and finalizers on the Crosslink v23 Feature Net (`crosslink_featurenet_20261001`), and a service that converts a finalizer's commission into bonds.
 
 Our finalizer, Encapsulate, runs on these playbooks. You can see it on Holdfast, our explorer: https://holdfast.crosslink.encapsulate.xyz
 
@@ -89,7 +89,7 @@ Shared settings:
 
 - `secret.seed` is the node's wallet and finalizer key. Back it up: since v20 it is outside the chain data, so deleting the chain data no longer deletes it, and the node refuses to start with a new one when the chain data exists but the seed doesn't. The playbooks read it from HashiCorp Vault (KV v2), mount `<env>`, path `<project>/<org>/<type>/secret.seed`, stored base64-encoded. With our inventory that's `testnet` and `zcash/encapsulate/validator/secret.seed`. The token comes from the `VAULT_TOKEN` environment variable.
 - `group_vars/vault.yml` holds the Vault URL, `vault.default.hcp.vault.url`, encrypted with Ansible Vault. To use the playbooks with your own Vault, replace it with your own file, encrypted with your own password.
-- Since v22, `tenderlink.wal` next to `secret.seed` records what the finalizer key signed, so the node never signs a height twice. Back up, move or delete the two together. Vault holds only the seed: to move a finalizer to another host, stop the old node and copy its `tenderlink.wal` too.
+- Since v22, `tenderlink.wal` next to `secret.seed` records what the finalizer key signed, so the node never signs a height twice. v23 adds `tenderlink.aside`, the records it set aside when the slash rule in `config.toml.j2` was added. Keep the three together, and never put back an older copy of either record: the finalizer could sign a height twice. Vault holds only the seed: to move a finalizer to another host, stop the old node and copy both records too.
 - Run each seed on one node only. Two finalizers with the same key vote twice.
 - Without `fetch_vault_secrets=true`, nothing is fetched. A new node then creates its own seed on first start.
 
