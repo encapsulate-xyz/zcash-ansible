@@ -1,0 +1,92 @@
+---
+# Temporary, for the Crosslink Round 3 payout. Reads each node's wallet UFVK (a viewing key: it shows the wallet's
+# history but can't spend), then has a node that neither mines nor stakes run get_total_issuance with all of them, the
+# scan Shielded Labs runs to work out each wallet's mining and staking rewards. Changes nothing.
+- name: Read the wallet UFVKs
+  hosts: all
+  become: false
+  gather_facts: false
+  vars_files:
+    - group_vars/all.yml
+    - group_vars/{{ env }}.yml
+
+  tasks:
+    - name: Get the wallet UFVK
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ zcash.validator.ports.rpc_port }}"
+        method: POST
+        body_format: json
+        body:
+          jsonrpc: "2.0"
+          id: 1
+          method: get_wallet_ufvk
+          params: []
+        return_content: true
+      register: wallet_ufvk
+
+    - name: Show the UFVK
+      ansible.builtin.debug:
+        msg:
+          ufvk: "{{ wallet_ufvk.json.result }}"
+          mines: "{{ internal_miner | bool }}"
+          stakes: "{{ autostake | default(false) | bool }}"
+
+- name: Scan the chain with every UFVK
+  hosts: all
+  become: false
+  gather_facts: false
+  vars_files:
+    - group_vars/all.yml
+    - group_vars/{{ env }}.yml
+  vars:
+    snapshot_height: 320000
+    # the nodes that answered with a UFVK (get_wallet_ufvk returns null when a node has no wallet)
+    scan_hosts: "{{ ansible_play_hosts | map('extract', hostvars) | selectattr('wallet_ufvk.json.result', 'truthy')
+      | map(attribute='inventory_hostname') | list }}"
+    scan_ufvks: "{{ scan_hosts | map('extract', hostvars, ['wallet_ufvk', 'json', 'result']) | list }}"
+
+  tasks:
+    - name: Scan from a node that neither mines nor stakes
+      when: not (internal_miner | bool) and not (autostake | default(false) | bool)
+      block:
+        - name: Get the chain height
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ zcash.validator.ports.rpc_port }}"
+            method: POST
+            body_format: json
+            body:
+              jsonrpc: "2.0"
+              id: 1
+              method: getblockcount
+              params: []
+            return_content: true
+          register: chain_height
+
+        # first_height must be 0 (crosslink_monolith #292); stops at the snapshot height once the chain is past it
+        - name: Get each UFVK's total issuance
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ zcash.validator.ports.rpc_port }}"
+            method: POST
+            body_format: json
+            body: "{{ {'jsonrpc': '2.0', 'id': 1, 'method': 'get_total_issuance',
+              'params': [scan_ufvks, 0, [chain_height.json.result | int, snapshot_height] | min]} }}"
+            return_content: true
+            timeout: 3600
+          register: issuance
+
+        - name: Show each UFVK's totals in cTAZ
+          ansible.builtin.debug:
+            msg:
+              host: "{{ item.0 }}"
+              ufvk_start: "{{ item.1.ufvk[:24] }}"
+              coinbases: "{{ item.1.coinbases_c }}"
+              coinbases_ctaz: "{{ item.1.coinbases_value / 100000000 }}"
+              last_coinbase_height: "{{ item.1.coinbase_max_height }}"
+              bonds: "{{ item.1.bonds | length }}"
+              bonds_rewards_ctaz: "{{ item.1.bonds_value / 100000000 }}"
+              burned_bonds: "{{ item.1.burned_bonds | length }}"
+              total_ctaz: "{{ item.1.total_value / 100000000 }}"
+              scanned_to: "{{ item.1.max_height_seen }}"
+          loop: "{{ scan_hosts | zip(issuance.json.result) | list }}"
+          loop_control:
+            label: "{{ item.0 }}"
